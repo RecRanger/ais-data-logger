@@ -1,10 +1,31 @@
+use clap::Parser;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
+use std::fs::OpenOptions;
+use std::io::{BufWriter, Write};
+use std::path::PathBuf;
 use url::Url;
 
 type Message = serde_json::Value;
 
+#[derive(Parser, Debug)]
+#[command(about = "AIS data logger that streams from aisstream.io")]
+struct Args {
+    /// Path to the JSONL output file (one JSON object per line)
+    #[arg(long)]
+    output_jsonl: PathBuf,
+    // TODO: Add argument to override the bounding box.
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
+    let args = Args::parse();
+
+    let output_file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&args.output_jsonl)?;
+    let mut writer = BufWriter::new(output_file);
+
     // Aisstream
     let aisstream_api_url: Url = Url::parse("wss://stream.aisstream.io/v0/stream")?;
     let aisstream_api_key: String = std::env::var("AISSTREAM_API_KEY")?;
@@ -20,7 +41,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "APIKey": aisstream_api_key,
              // Order: lon, lat.
             // "BoundingBoxes": [[[-180, -90], [180, 90]]] // Order: lon, lat
-            "BoundingBoxes": [[[22, 48], [30, 65]]]
+            "BoundingBoxes": [[[48, 22], [65, 30]]]
         })
         .to_string(),
     ))?;
@@ -37,7 +58,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     println!("Successfully authenticated");
     if let Some(message) = message {
-        print_message(&message);
+        write_message(&mut writer, &message)?;
     }
 
     // Loop
@@ -49,12 +70,15 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
             _ => continue,
         };
-        print_message(&message);
+        write_message(&mut writer, &message)?;
     }
 }
 
-fn print_message(message: &Message) {
+fn write_message(writer: &mut impl Write, message: &Message) -> Result<(), Box<dyn Error>> {
     println!("Message: {message}");
+    writeln!(writer, "{message}")?;
+    writer.flush()?;
+    Ok(())
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

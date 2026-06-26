@@ -18,6 +18,7 @@ struct Args {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
+    dotenvy::dotenv().ok();
     let args = Args::parse();
 
     let output_file = OpenOptions::new()

@@ -14,7 +14,48 @@ struct Args {
     /// Path to the JSONL output file (one JSON object per line)
     #[arg(long)]
     output_jsonl: PathBuf,
-    // TODO: Add argument to override the bounding box.
+
+    /// Bounding box to filter to, as "lon_min,lat_min,lon_max,lat_max".
+    /// Defaults to covering the entire world.
+    #[arg(long, default_value = "-180,-90,180,90")]
+    bounding_box: BoundingBox,
+}
+
+#[derive(Debug, Clone)]
+struct BoundingBox {
+    lon_min: f64,
+    lat_min: f64,
+    lon_max: f64,
+    lat_max: f64,
+}
+
+impl std::str::FromStr for BoundingBox {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let parts: Vec<&str> = s.split(',').map(str::trim).collect();
+        let [lon_min, lat_min, lon_max, lat_max] = parts.as_slice() else {
+            return Err(format!(
+                "expected 4 comma-separated values (lon_min,lat_min,lon_max,lat_max), got {s:?}"
+            ));
+        };
+        Ok(BoundingBox {
+            lon_min: lon_min.parse().map_err(|e| format!("invalid lon_min: {e}"))?,
+            lat_min: lat_min.parse().map_err(|e| format!("invalid lat_min: {e}"))?,
+            lon_max: lon_max.parse().map_err(|e| format!("invalid lon_max: {e}"))?,
+            lat_max: lat_max.parse().map_err(|e| format!("invalid lat_max: {e}"))?,
+        })
+    }
+}
+
+impl BoundingBox {
+    fn to_aisstream_bounding_boxes(&self) -> serde_json::Value {
+        // aisstream.io expects each corner as [lat, lon].
+        serde_json::json!([[
+            [self.lat_min, self.lon_min],
+            [self.lat_max, self.lon_max]
+        ]])
+    }
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -40,9 +81,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     socket.send(tungstenite::Message::Text(
         serde_json::json!({
             "APIKey": aisstream_api_key,
-             // Order: lon, lat.
-            // "BoundingBoxes": [[[-180, -90], [180, 90]]] // Order: lon, lat
-            "BoundingBoxes": [[[48, 22], [65, 30]]]
+            "BoundingBoxes": args.bounding_box.to_aisstream_bounding_boxes()
         })
         .to_string(),
     ))?;

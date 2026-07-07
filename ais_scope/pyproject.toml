@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ais-scope"
+version = "0.1.0"
+description = "Turn a giant AIS JSONL dump into a scrubbable, filterable ship-traffic map."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+    { name = "AIS Scope contributors" },
+]
+keywords = ["ais", "ships", "maritime", "leaflet", "polars", "visualization"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+dependencies = [
+    "polars>=1.0",
+    "orjson>=3.9",
+    "loguru>=0.7",
+    "tyro>=0.8",
+    "nicegui>=1.4",
+]
+
+[project.urls]
+Repository = "https://github.com/example/ais-scope"
+
+[project.scripts]
+ais-scope = "ais_scope.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ais_scope"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/ais_scope",
+    "README.md",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.2",
+]

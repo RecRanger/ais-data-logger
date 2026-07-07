@@ -15,9 +15,10 @@ struct Args {
     #[arg(long)]
     output_jsonl: PathBuf,
 
-    /// Bounding box to filter to, as "lon_min,lat_min,lon_max,lat_max".
+    /// Bounding box to filter to, as "lon_min,lat_min,lon_max,lat_max", or the
+    /// name of a well-known passage (see --bounding-box=help for the list).
     /// Defaults to covering the entire world.
-    #[arg(long, default_value = "-180,-90,180,90")]
+    #[arg(long, default_value = "everything")]
     bounding_box: BoundingBox,
 }
 
@@ -29,14 +30,46 @@ struct BoundingBox {
     lat_max: f64,
 }
 
+/// Named bounding boxes for well-known maritime chokepoints, each padded out
+/// to roughly 10-15 degrees of latitude/longitude so nearby approach traffic
+/// is captured too. Format: (name, lon_min, lat_min, lon_max, lat_max).
+const NAMED_BOUNDING_BOXES: &[(&str, f64, f64, f64, f64)] = &[
+    ("everything", -180.0, -90.0, 180.0, 90.0),
+    ("strait-of-hormuz", 50.0, 20.0, 63.0, 33.0),
+    ("panama-canal", -87.0, 2.0, -73.0, 16.0),
+    ("suez-canal", 26.0, 24.0, 39.0, 37.0),
+    ("strait-of-malacca", 94.0, -4.0, 108.0, 10.0),
+    ("strait-of-gibraltar", -13.0, 29.0, 1.0, 43.0),
+    ("bab-el-mandeb", 37.0, 6.0, 50.0, 19.0),
+    ("bosphorus", 22.0, 34.0, 36.0, 48.0),
+];
+
 impl std::str::FromStr for BoundingBox {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let normalized = s.trim().to_lowercase();
+        if let Some(&(_, lon_min, lat_min, lon_max, lat_max)) = NAMED_BOUNDING_BOXES
+            .iter()
+            .find(|(name, ..)| *name == normalized)
+        {
+            return Ok(BoundingBox {
+                lon_min,
+                lat_min,
+                lon_max,
+                lat_max,
+            });
+        }
+
         let parts: Vec<&str> = s.split(',').map(str::trim).collect();
         let [lon_min, lat_min, lon_max, lat_max] = parts.as_slice() else {
+            let names = NAMED_BOUNDING_BOXES
+                .iter()
+                .map(|(name, ..)| *name)
+                .collect::<Vec<_>>()
+                .join(", ");
             return Err(format!(
-                "expected 4 comma-separated values (lon_min,lat_min,lon_max,lat_max), got {s:?}"
+                "expected 4 comma-separated values (lon_min,lat_min,lon_max,lat_max) or one of [{names}], got {s:?}"
             ));
         };
         Ok(BoundingBox {

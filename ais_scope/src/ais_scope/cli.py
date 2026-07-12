@@ -36,10 +36,10 @@ class Args:
     end: Optional[str] = None
     """ISO8601 end time filter."""
 
-    max_points_per_ship: int = 2000
+    max_points_per_ship: int = 2_000_000_000_000
     """Thin cap on track points kept per vessel."""
 
-    max_total_points: int = 300_000
+    max_total_points: int = 300_000_000_000_000_000
     """Hard cap on total track points across all vessels."""
 
     batch_size: int = 200_000
